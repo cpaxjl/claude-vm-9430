@@ -1,0 +1,40 @@
+name: Mirror Claude VM initrd-micro
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_version:
+        description: 'VM bundle hash'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download initrd-micro
+        run: |
+          set -euo pipefail
+          B="${{ inputs.bundle_version }}"
+          URL="https://downloads.claude.ai/vms/linux/x64/$B/initrd-micro.zst"
+          echo "Downloading: $URL"
+          curl -fL --retry 3 --retry-delay 5 --connect-timeout 30 -o initrd-micro.zst "$URL"
+          ls -lh initrd-micro.zst
+          sha256sum initrd-micro.zst > checksums.sha256
+          cat checksums.sha256
+
+      - name: Publish to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: vm-initrd-micro-${{ inputs.bundle_version }}
+          name: "Claude VM initrd-micro ${{ inputs.bundle_version }}"
+          body: "Mirrored initrd-micro.zst from downloads.claude.ai"
+          files: |
+            initrd-micro.zst
+            checksums.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
